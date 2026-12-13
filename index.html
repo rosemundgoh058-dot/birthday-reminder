@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Birthday Reminder</title>
+<meta name="claude:search" content="A phone-friendly birthday reminder for client relationships. Import a customer list from Excel, CSV, PDF or an image, see whose birthday is coming up in the next days, and copy ready-made English, Malay and Chinese birthday wishes with a generated card image into WhatsApp, SMS or email. Exports a PDF list of the week's birthdays with messages and cards.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#3b1450">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Birthdays">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8f1,#1a1020);--card:light-dark(#ffffff,#26182e);--ink:light-dark(#2a1433,#f6ecf8);--mute:light-dark(#6d5a73,#bba9c2);--line:light-dark(#ecdfe6,#3d2b47);--plum:#3b1450;--coral:#ff5d73;--sun:#ffc23c;--ok:light-dark(#127a4a,#5fd39a);--warn:light-dark(#a2550a,#ffb562);--soft:light-dark(#fff0f3,#33203c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;line-height:1.1;margin:0}
+button,.btn{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button.pri,.btn.pri{background:var(--coral);border-color:var(--coral);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+input,select,textarea{font:16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--plum);color:#fff;padding:22px 0 0}
+header .top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+header h1{font-size:clamp(30px,6vw,46px);font-weight:800}
+header .sub{color:#e9d6f2;margin-top:6px;font-size:16px}
+header .acts{display:flex;gap:8px;flex-wrap:wrap}
+header .acts button{border-color:#6c3f86;background:#4d1f66;color:#fff}
+header .acts button.pri{background:var(--sun);border-color:var(--sun);color:#2a1433}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:20px 0 0;padding-bottom:18px}
+.stat{background:#4d1f66;border-radius:14px;padding:12px 14px}.stat b{display:block;font:800 30px Outfit,sans-serif}.stat span{font-size:13px;color:#e9d6f2}
+.stat.hot{background:var(--coral)}.stat.hot span{color:#fff}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:4px}
+nav button{background:transparent;border:0;border-radius:12px 12px 0 0;color:#e9d6f2;flex:none}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+#note{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:14px}
+#note:empty{display:none}
+</style>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div><h1>Customer Birthday Reminder</h1><div class="sub" id="range">Loading your customers…</div></div>
+   <div class="acts"><button id="bInstall" hidden>Install as app</button><button id="bImport">Import list</button><button class="pri" id="bPdf">Download PDF</button></div>
+  </div>
+  <div id="stats"></div>
+  <nav role="tablist">
+   <button role="tab" data-tab="week" aria-selected="true">Upcoming</button>
+   <button role="tab" data-tab="all">All customers</button>
+   <button role="tab" data-tab="fix">Needs attention</button>
+   <button role="tab" data-tab="set">Settings</button>
+  </nav>
+ </div>
+</header>
+
+<style>
+main{padding:18px 0 60px}
+.list{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))}
+.bc{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:12px}
+.bc.due{border-color:var(--coral);box-shadow:0 0 0 3px color-mix(in srgb,var(--coral) 25%,transparent)}
+.bc .hd{display:flex;gap:12px;align-items:flex-start}
+.date{flex:none;width:66px;text-align:center;border-radius:12px;background:var(--plum);color:#fff;padding:6px 0}
+.date b{display:block;font:800 26px Outfit,sans-serif;line-height:1}.date span{font-size:12px;text-transform:uppercase}
+.bc h3{font-size:21px}.meta{color:var(--mute);font-size:14px}
+.badge{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--soft);margin-top:4px}
+.badge.hot{background:var(--coral);color:#fff}.badge.ok{background:var(--ok);color:#fff}
+.bc .body{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px}
+.bc img{width:100%;aspect-ratio:1;border-radius:12px;display:block;background:var(--soft)}
+.lang{display:flex;gap:4px;flex-wrap:wrap}.lang button{min-height:36px;padding:0 12px;font-size:14px}.lang button[aria-pressed=true]{background:var(--plum);color:#fff;border-color:var(--plum)}
+.bc textarea{min-height:150px;font-size:15px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row button,.row .btn{flex:1 1 auto}
+.wa{background:#1f9e55;border-color:#1f9e55;color:#fff}.sms{background:#2563c9;border-color:#2563c9;color:#fff}.ph{font-size:14px;color:var(--mute)}
+.warnline{font-size:13px;color:var(--warn)}
+@media(max-width:560px){.bc .body{grid-template-columns:1fr}.bc img{max-width:260px;margin:0 auto}}
+.empty{background:var(--card);border:1.5px dashed var(--line);border-radius:18px;padding:28px;text-align:center}
+.empty h2{font-size:26px;margin-bottom:8px}
+.sample{font-size:13px;color:var(--mute);margin:0 0 12px}
+</style>
+<main class="wrap">
+ <div id="note" role="status"></div>
+ <section id="t-week"></section>
+ <section id="t-all" hidden></section>
+ <section id="t-fix" hidden></section>
+ <section id="t-set" hidden></section>
+</main>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border-radius:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}
+td .flag{color:var(--warn);font-size:13px;display:block}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.tools input{flex:1 1 220px;width:auto}
+.ib{min-height:36px;padding:0 10px;font-size:13px}
+.form{display:grid;gap:12px;max-width:640px}.form label{display:grid;gap:4px;font-weight:600;font-size:14px}.form small{font-weight:400;color:var(--mute)}
+dialog{border:0;border-radius:18px;padding:0;background:var(--card);color:var(--ink);width:min(960px,96vw);max-height:92vh}
+dialog::backdrop{background:rgb(20 6 28/.6)}
+.dl{padding:18px;display:grid;gap:12px}.dl h2{font-size:24px}.dl .foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--card);padding-top:8px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
+.drop.on{border-color:var(--coral);background:var(--soft)}
+.choice{padding:12px;border-radius:12px;background:var(--soft);display:grid;gap:8px}
+.choice label{display:flex;gap:8px;align-items:center;font-weight:500}.choice input{width:auto}
+.st-ok{color:var(--ok);font-weight:600}.st-bad{color:var(--warn);font-weight:600}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--plum);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:92vw}
+#toast:empty{display:none}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<dialog id="dlg"><div class="dl" id="dlgIn"></div></dialog>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp" hidden>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONF=['january','february','march','april','may','june','july','august','september','october','november','december'];
+const MONMY=['januari','februari','mac','april','mei','jun','julai','ogos','september','oktober','november','disember'];
+const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const LIB={xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',jspdf:'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'};
+const loaded={};
+const load=k=>loaded[k]||(loaded[k]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=LIB[k];s.onload=ok;s.onerror=()=>{delete loaded[k];no(new Error('Could not load a helper library. Check your connection and try again.'))};document.head.appendChild(s)}));
+
+let S={sender:'',window:10,alert:3,logo:''};
+const OLD_PLACEHOLDER='ABC Happy Sdn Bhd'; // earlier versions' default; treated as "not set"
+/* OpenAI key for PDF/photo import outside Claude. Kept ONLY in this browser's localStorage —
+   never written into this file or synced to the Claude account. Loaded in boot(). */
+const OA_DEFAULT_MODEL='gpt-6-luna';
+let OA={key:'',model:OA_DEFAULT_MODEL};
+let C=[];           // customers
+let mode='none',db=null,uid=null,dl=null,sample=null;
+let tab='week',search='',drafts={};
+const fileOut=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
+const toast=t=>{const e=$('#toast');e.textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>e.textContent='',3200)};
+const note=t=>$('#note').textContent=t;
+
+/* ---------- dates ---------- */
+const now=()=>{const d=new Date();return {y:d.getFullYear(),m:d.getMonth()+1,d:d.getDate()}};
+const leap=y=>(y%4===0&&y%100!==0)||y%400===0;
+const dim=(m,y)=>[31,leap(y??2000)?29:28,31,30,31,30,31,31,30,31,30,31][m-1];
+const valid=b=>b&&b.m>=1&&b.m<=12&&b.d>=1&&b.d<=dim(b.m,b.y||2000)&&(!b.y||(b.y>1900&&b.y<=now().y));
+function next(b){const t=now();let y=t.y;const cmp=(b.m*100+b.d)<(t.m*100+t.d);if(cmp)y++;let d=b.d,shift=false;if(b.m===2&&b.d===29&&!leap(y)){d=28;shift=true}
+ const days=Math.round((Date.UTC(y,b.m-1,d)-Date.UTC(t.y,t.m-1,t.d))/864e5);return {y,m:b.m,d,days,shift,dow:new Date(y,b.m-1,d).getDay()}}
+const fmt=b=>b?`${b.d} ${MON[b.m-1]}${b.y?' '+b.y:''}`:'';
+function monIdx(s){s=s.toLowerCase().replace(/\./g,'');for(let i=0;i<12;i++){if(MONF[i].startsWith(s)&&s.length>=3)return i+1;if(MONMY[i].startsWith(s)&&s.length>=3)return i+1}return 0}
+/* parse one birthday value. returns {b} | {amb:[p,q,y]} | {err} */
+function parseB(v){
+ if(v&&typeof v==='object'&&v.__date)return {b:{d:v.__date.d,m:v.__date.m,y:v.__date.y||null}};
+ if(typeof v==='number'&&v>1000&&v<80000){const o=new Date(Date.UTC(1899,11,30)+v*864e5);return {b:{d:o.getUTCDate(),m:o.getUTCMonth()+1,y:o.getUTCFullYear()}}}
+ let s=String(v??'').trim();if(!s)return {err:'Birthday missing'};
+ let m;
+ if(m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))return chk({y:+m[1],m:+m[2],d:+m[3]},s);
+ if(m=s.match(/^(\d{1,2})[\s\-/.]+([A-Za-z]{3,})\.?[\s\-/.,]*(\d{2,4})?$/)){const mi=monIdx(m[2]);if(mi)return chk({d:+m[1],m:mi,y:yr(m[3])},s)}
+ if(m=s.match(/^([A-Za-z]{3,})\.?[\s\-/.]+(\d{1,2})(?:st|nd|rd|th)?[\s,\-/.]*(\d{2,4})?$/)){const mi=monIdx(m[1]);if(mi)return chk({d:+m[2],m:mi,y:yr(m[3])},s)}
+ if(m=s.match(/^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?$/)){const p=+m[1],q=+m[2],y=yr(m[3]);
+  if(p>12&&q<=12)return chk({d:p,m:q,y},s);if(q>12&&p<=12)return chk({d:q,m:p,y},s,'mdy');
+  if(p===q)return chk({d:p,m:q,y},s,'same');if(p<=12&&q<=12)return {amb:[p,q,y]};}
+ return {err:`Can't read birthday "${s}"`};
+ function chk(b,s,o){if(!valid(b))return {err:`"${s}" is not a real date`};return o?{b,order:o}:{b,order:/^\d{1,2}[-/.]\d/.test(s)&&!/^\d{4}/.test(s)?'dmy':undefined}}
+}
+function yr(y){if(!y)return null;y=+y;if(y<100)y+=y>(now().y%100)?1900:2000;return y}
+
+/* ---------- phones / emails ---------- */
+function phone(raw){let s=String(raw??'').trim();if(!s)return {err:'No phone number'};
+ const plus=s.startsWith('+');let d=s.replace(/\D/g,'');let note='';
+ if(plus){} else if(d.startsWith('60')){} else if(d.startsWith('0')){d='60'+d.slice(1)} else if(/^1\d{8,9}$/.test(d)){d='60'+d;note='Leading 0 was missing (common in Excel) — added +60'} else return {err:`Can't tell the country for "${s}"`};
+ if(d.length<10||d.length>14)return {err:`"${s}" doesn't look like a full phone number`};
+ return {wa:d,show:'+'+d,note}}
+const emailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e||'').trim());
+
+/* issues for a customer */
+function issues(c){const out=[];if(!c.name)out.push('Name missing');if(!c.bday)out.push(c.bdayErr||'Birthday missing');
+ const p=phone(c.phone);if(p.err&&!emailOk(c.email))out.push('No usable phone or email');else{if(p.err&&c.phone)out.push(p.err);if(c.email&&!emailOk(c.email))out.push(`Email "${c.email}" looks wrong`)}
+ if(c.dup)out.push('Possible duplicate');return out}
+function markDups(list){const seen={};for(const c of list){c.dup=false;const k=(c.name||'').toLowerCase().replace(/\s+/g,' ').trim()+'|'+(c.bday?c.bday.m+'-'+c.bday.d:'');if(!c.name)continue;if(seen[k]){c.dup=true;seen[k].dup=true}else seen[k]=c}}
+
+/* ---------- messages ---------- */
+const T={
+ en:[
+  (n,co)=>`Happy Birthday, ${n}! 🎉\n\nWishing you a wonderful year ahead filled with good health, happiness and success. Thank you for your trust and partnership — it truly means a lot to all of us. Have a great celebration!`,
+  (n,co)=>`Dear ${n}, happy birthday! 🎂\n\nWe hope today brings you plenty of reasons to smile. It's always a pleasure working with you${co?` and the ${co} team`:''}. Here's to another great year!`,
+  (n,co)=>`Happy Birthday, ${n}! 🎈\n\nJust a quick note to say how much we value having you as a partner. May this new year bring you joy, good health and many exciting wins. Enjoy your special day!`],
+ my:[
+  (n,co)=>`Selamat Hari Jadi, ${n}! 🎉\n\nSemoga tahun yang mendatang dipenuhi dengan kesihatan yang baik, kebahagiaan dan kejayaan. Terima kasih atas kepercayaan dan kerjasama anda — ia amat bermakna buat kami semua. Selamat meraikan hari istimewa anda!`,
+  (n,co)=>`${n} yang dihormati, selamat hari jadi! 🎂\n\nSemoga hari ini membawa banyak sebab untuk anda tersenyum. Kami sentiasa gembira bekerjasama dengan anda${co?` dan pasukan ${co}`:''}. Semoga tahun ini lebih cemerlang!`,
+  (n,co)=>`Selamat Hari Jadi, ${n}! 🎈\n\nSekadar ucapan ringkas untuk menyatakan betapa kami menghargai anda sebagai rakan niaga. Semoga usia baharu ini membawa kegembiraan, kesihatan yang baik dan pelbagai kejayaan. Nikmatilah hari istimewa anda!`],
+ zh:[
+  (n,co)=>`${n}，生日快乐！🎉\n\n祝您在新的一岁里身体健康、幸福快乐、事业顺利。衷心感谢您一直以来的信任与支持，能与您合作是我们的荣幸。祝您度过一个愉快的生日！`,
+  (n,co)=>`亲爱的${n}，生日快乐！🎂\n\n愿今天的您笑容满满。能与您${co?`及${co}团队`:''}合作，我们一直感到非常愉快。祝您来年更上一层楼！`,
+  (n,co)=>`${n}，祝您生日快乐！🎈\n\n借此机会，感谢您作为我们重要的合作伙伴。愿新的一岁为您带来喜悦、健康和更多成功。祝您生日愉快，万事如意！`]};
+const hash=s=>{let h=7;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h};
+function msg(c,lang,v){v=v??(hash(c.id)%3);const n=c.preferred||c.name;const from=[c.am,S.sender].filter(Boolean);const sign=({en:'Warm regards,',my:'Salam mesra,',zh:'诚挚祝福，'})[lang]+(from.length?'\n'+from.join('\n'):'');return T[lang][v%3](n,c.company)+'\n\n'+sign}
+function draft(c,lang){const k=c.id+'|'+lang;return drafts[k]??msg(c,lang,c._v)}
+const smsText=t=>t.replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,'').replace(/ +\n/g,'\n').replace(/[ \t]{2,}/g,' ').trim();
+const smsParts=t=>{const uni=/[^\x00-\x7F]/.test(t.replace(/[’‘“”–—]/g,''));const n=[...t].length;return uni?(n<=70?1:Math.ceil(n/67)):(n<=160?1:Math.ceil(n/153))};
+const subj=(c,lang)=>{const n=c.preferred||c.name;return ({en:`Happy Birthday, ${n}!`,my:`Selamat Hari Jadi, ${n}!`,zh:`${n}，生日快乐！`})[lang]};
+
+/* ---------- card image ---------- */
+const THEMES=[{bg:'#3b1450',ink:'#ffffff',sub:'#ffd9f0',a:['#ff5d73','#ffc23c','#7ee0c3','#ff9bd2']},{bg:'#ff5d73',ink:'#ffffff',sub:'#fff2c9',a:['#ffc23c','#3b1450','#ffffff','#7ee0c3']},{bg:'#0f5c63',ink:'#ffffff',sub:'#d6fff6',a:['#ffc23c','#ff5d73','#ffffff','#ff9bd2']},{bg:'#fff3df',ink:'#3b1450',sub:'#8a3b5c',a:['#ff5d73','#ffc23c','#3b1450','#2bb3a3']}];
+let logoImg=null;const imgCache={};
+function rnd(seed){let x=seed||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)%10000)/10000}}
+function wrapText(g,t,max){const w=t.split(' ');const lines=[];let l='';for(const x of w){const tt=l?l+' '+x:x;if(g.measureText(tt).width>max&&l){lines.push(l);l=x}else l=tt}if(l)lines.push(l);return lines}
+async function card(c,size=1080){const th=THEMES[((c._t??hash(c.id))%THEMES.length)];const key=[c.id,c._t,c.name,c.preferred,c.company,S.sender,S.logo.length,size].join('|');if(imgCache[key])return imgCache[key];
+ try{await document.fonts.load('800 100px Outfit');await document.fonts.load('600 40px Inter')}catch{}
+ const cv=document.createElement('canvas');cv.width=cv.height=size;const g=cv.getContext('2d');const k=size/1080;g.scale(k,k);
+ g.fillStyle=th.bg;g.fillRect(0,0,1080,1080);const r=rnd(hash(c.id+'x'));
+ for(let i=0;i<90;i++){g.save();g.fillStyle=th.a[i%4];g.globalAlpha=.85;const x=r()*1080,y=r()<.5?r()*300:780+r()*300;g.translate(x,y);g.rotate(r()*6.28);if(i%3)g.fillRect(-9,-4,18,8);else{g.beginPath();g.arc(0,0,6,0,7);g.fill()}g.restore()}
+ [[830,210,th.a[0]],[935,170,th.a[1]],[880,120,th.a[2]]].forEach(([x,y,col])=>{g.strokeStyle=th.sub;g.lineWidth=2;g.beginPath();g.moveTo(x,y+62);g.quadraticCurveTo(x+20,y+150,x-10,y+240);g.stroke();g.fillStyle=col;g.beginPath();g.ellipse(x,y,48,62,0,0,7);g.fill();g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.ellipse(x-16,y-22,10,18,-.5,0,7);g.fill()});
+ g.fillStyle=th.ink;g.textBaseline='alphabetic';g.font='800 118px Outfit, sans-serif';g.fillText('Happy',80,430);g.fillText('Birthday!',80,545);
+ g.fillStyle=th.sub;g.font='700 52px Outfit, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';g.fillText('Selamat Hari Jadi · 生日快乐',84,620);
+ g.fillStyle=th.ink;g.font='700 64px Outfit, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';const nm=wrapText(g,c.preferred||c.name||'',900).slice(0,2);nm.forEach((l,i)=>g.fillText(l,84,725+i*72));
+ let y=725+nm.length*72;if(c.company){g.fillStyle=th.sub;g.font='500 36px Inter, sans-serif';g.fillText(wrapText(g,c.company,900)[0],86,y+4);}
+ g.fillStyle='#ffc23c';g.fillRect(0,960,1080,120);g.font='600 34px Inter, sans-serif';
+ let tx=80;if(logoImg){const h=76,w=Math.min(220,logoImg.width*h/logoImg.height);g.fillStyle='#fff';g.fillRect(70,982,w+20,h);g.drawImage(logoImg,80,982,w,h);tx=110+w}
+ g.fillStyle='#2a1433';g.fillText(S.sender?'With warm wishes from '+S.sender:'With warm wishes',tx,1032);
+ const url=cv.toDataURL('image/png');imgCache[key]={url,cv};return imgCache[key]}
+
+/* ---------- storage ---------- */
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const strip=c=>{const o={id:c.id,name:c.name||'',preferred:c.preferred||'',company:c.company||'',bday:c.bday||null,bdayRaw:c.bdayRaw||'',bdayErr:c.bdayErr||'',phone:c.phone||'',email:c.email||'',am:c.am||'',sent:c.sent||{},_t:c._t??null,_v:c._v??null};if(c.isSample)o.isSample=true;return o};
+const custCol=()=>db.doc('data/users/'+uid+'/app').collection('customers');
+async function saveOne(c){if(mode==='db')await custCol().doc(c.id).set(strip(c));else lsSet('cbr.customers',C.map(strip))}
+async function delOne(c){if(mode==='db')await custCol().doc(c.id).delete();else lsSet('cbr.customers',C.map(strip))}
+async function saveSettings(){const o={sender:S.sender,window:S.window,alert:S.alert,logo:S.logo};if(mode==='db')await db.doc('data/users/'+uid+'/settings').set(o);else lsSet('cbr.settings',o)}
+async function saveMany(list){if(mode!=='db'){lsSet('cbr.customers',C.map(strip));return}for(let i=0;i<list.length;i+=10)await Promise.all(list.slice(i,i+10).map(c=>custCol().doc(c.id).set(strip(c))))}
+const newId=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ---------- desktop app (Claude desktop "Install as app") ---------- */
+function drawIcon(){const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');
+ g.fillStyle='#3b1450';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();
+ [[64,70,'#ffc23c'],[196,60,'#7ee0c3'],[52,196,'#ff9bd2'],[206,190,'#ffc23c'],[180,120,'#ff9bd2']].forEach(([x,y,c])=>{g.fillStyle=c;g.fillRect(x-7,y-4,14,8)});
+ g.strokeStyle='#e9d6f2';g.lineWidth=5;g.beginPath();g.moveTo(128,168);g.quadraticCurveTo(146,196,120,228);g.stroke();
+ g.fillStyle='#ff5d73';g.beginPath();g.ellipse(128,112,52,64,0,0,7);g.fill();
+ g.beginPath();g.moveTo(118,178);g.lineTo(138,178);g.lineTo(128,166);g.fill();
+ g.fillStyle='rgba(255,255,255,.4)';g.beginPath();g.ellipse(108,88,11,20,-.5,0,7);g.fill();
+ return cv.toDataURL('image/png')}
+async function setupDesktop(d){
+ if(d?.app?.dock){d.app.dock.setIcon(drawIcon()).catch(()=>{});return} // running as the installed app
+ const b=$('#bInstall');const offer=st=>{if(st==='opened'||st==='cancelled')return;const op=st==='installed'&&d.install.open;
+  if(op||st==='available'){b.hidden=false;b.textContent=op?'Open app':'Install as app';b.onclick=()=>d.install[op?'open':'request']().then(offer,()=>toast('Could not install the app just now.'))}else b.hidden=true};
+ offer(await d?.install?.state().catch(()=>'unavailable'))}
+
+/* ---------- installable web app (PWA) ---------- */
+let installEvt=null;
+function setupPwa(){
+ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ navigator.storage?.persist?.().catch(()=>{}); // ask the browser not to clear the saved list
+ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;const b=$('#bInstall');b.hidden=false;b.textContent='Install app';
+  b.onclick=async()=>{installEvt.prompt();const r=await installEvt.userChoice.catch(()=>null);if(r?.outcome==='accepted'){b.hidden=true;installEvt=null}}});
+ window.addEventListener('appinstalled',()=>{$('#bInstall').hidden=true;toast('App installed — open it from your home screen or Start menu')});
+}
+const isInstalled=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+
+async function boot(){
+ if(window.claude)claude.use('desktop').then(setupDesktop).catch(()=>{});else setupPwa();
+ OA.key=lsGet('cbr.oa.key')||'';OA.model=lsGet('cbr.oa.model')||OA_DEFAULT_MODEL;
+ render();
+ const T0=setTimeout(()=>{if(mode==='none'){note('Your saved list is taking a while to load. You can keep working; it will appear when ready.')}},10000);
+ try{
+  if(window.claude){[db,dl,sample]=await Promise.all([claude.use('db'),claude.use('downloads'),claude.use('sample')]);const user=await claude.use('user');uid=user?await user.id():null}
+ }catch{}
+ if(db&&uid){try{const [cs,st]=await Promise.all([custCol().get(),db.doc('data/users/'+uid+'/settings').get()]);mode='db';C=cs.docs.map(d=>({...d.data()}));if(st.exists)Object.assign(S,st.data());note('')}catch(e){mode='local';fallback('Could not reach your saved list, so this browser’s copy is shown.')}}
+ else{mode='local';fallback(db?'':'')}
+ clearTimeout(T0);
+ if(S.sender===OLD_PLACEHOLDER)S.sender='';
+ if(S.logo){logoImg=new Image();logoImg.src=S.logo;await logoImg.decode().catch(()=>logoImg=null)}
+ markDups(C);render();
+}
+function fallback(t){const cs=lsGet('cbr.customers');const st=lsGet('cbr.settings');if(cs)C=cs;if(st)Object.assign(S,st);note(t||(window.claude?'Saved in this browser only. Open the app from Claude to keep your list safely on your account.':''))}
+
+/* ---------- render ---------- */
+function upcoming(){return C.filter(c=>c.bday).map(c=>({c,n:next(c.bday)})).filter(x=>x.n.days<S.window).sort((a,b)=>a.n.days-b.n.days)}
+function render(){
+ const up=upcoming();const due=up.filter(x=>x.n.days<=S.alert&&!x.c.sent?.[x.n.y]);const bad=C.filter(c=>issues(c).length);
+ const t=now();const end=new Date(t.y,t.m-1,t.d+S.window-1);
+ $('#range').textContent=mode==='none'?'Loading your customers…':`Birthdays from ${t.d} ${MON[t.m-1]} to ${end.getDate()} ${MON[end.getMonth()]} ${end.getFullYear()} · today is ${DAY[new Date().getDay()]} ${t.d} ${MON[t.m-1]}`;
+ $('#stats').innerHTML=[[due.length,`wish${due.length===1?'':'es'} to send now (≤${S.alert} days)`,due.length?'hot':''],[up.length,`birthdays in the next ${S.window} days`],[C.length,'customers on your list'],[bad.length,'need attention']].map(([n,l,h])=>`<div class="stat ${h||''}"><b>${n}</b><span>${esc(l)}</span></div>`).join('');
+ document.querySelectorAll('nav button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.tab===tab);if(b.dataset.tab==='fix')b.textContent=`Needs attention (${bad.length})`});
+ ['week','all','fix','set'].forEach(k=>$('#t-'+k).hidden=k!==tab);
+ if(tab==='week')renderWeek(up);if(tab==='all')renderAll();if(tab==='fix')renderFix(bad);if(tab==='set')renderSet();
+}
+function emptyBox(){return `<div class="empty"><h2>Add your customer list to start</h2><p>Import an Excel, CSV, PDF or photo of your list. You'll check every row before anything is saved.</p><div class="row" style="justify-content:center;max-width:460px;margin:0 auto"><button class="pri" data-act="import">Import my list</button><button data-act="sample">Try with sample customers</button></div></div>`}
+const lang={};
+async function renderWeek(up){const el=$('#t-week');
+ if(mode==='none'){el.innerHTML='<div class="empty">Loading…</div>';return}
+ if(!C.length){el.innerHTML=emptyBox();return}
+ if(!up.length){el.innerHTML=`<div class="empty"><h2>No birthdays in the next ${S.window} days</h2><p>Enjoy the quiet week. The next one is ${nextOne()}.</p></div>`;return}
+ el.innerHTML=(S.sender?'':'<p class="warnline" style="font-size:14px;margin:0 0 12px">Add your company name in <b>Settings</b> so wishes and cards are signed from you.</p>')+(C.some(c=>c.isSample)?'<p class="sample">Sample customers for trying the app — not real people.</p>':'')+`<div class="list">${up.map(({c,n})=>{const L=lang[c.id]||'en';const p=phone(c.phone);const sent=c.sent?.[n.y];
+  const when=n.days===0?'Today!':n.days===1?'Tomorrow':`In ${n.days} days`;const hot=n.days<=S.alert&&!sent;
+  return `<article class="bc ${hot?'due':''}" data-id="${esc(c.id)}"><div class="hd"><div class="date"><span>${DAY[n.dow]}</span><b>${n.d}</b><span>${MON[n.m-1]}</span></div><div><h3>${esc(c.name)}</h3><div class="meta">${esc(c.company||'—')}${c.am?' · AM: '+esc(c.am):''}</div>
+  <span class="badge ${sent?'ok':hot?'hot':''}">${sent?'Wish sent ✓':esc(when)+(hot?' — send your wish':'')}</span>${n.shift?'<div class="warnline">Born 29 Feb — celebrated on 28 Feb this year</div>':''}</div></div>
+  <div class="body"><img alt="Birthday card for ${esc(c.name)}" data-img="${esc(c.id)}"><div style="display:grid;gap:8px">
+  <div class="lang" role="group" aria-label="Message language"><button data-act="lang" data-l="en" aria-pressed="${L==='en'}">English</button><button data-act="lang" data-l="my" aria-pressed="${L==='my'}">Bahasa Melayu</button><button data-act="lang" data-l="zh" aria-pressed="${L==='zh'}">中文</button><button class="ib" data-act="reword" title="Different wording">Another wording</button></div>
+  <textarea data-act="edit" aria-label="Message">${esc(draft(c,L))}</textarea></div></div>
+  <div class="row"><button class="pri" data-act="copy">Copy message</button><button data-act="copyimg">Copy image</button><button data-act="saveimg">Save image</button><button data-act="design">New design</button></div>
+  <div class="row"><button class="wa" data-act="wa" ${p.err?'disabled':''}>WhatsApp</button><button class="sms" data-act="sms" ${p.err?'disabled':''}>SMS</button><button data-act="mail" ${emailOk(c.email)?'':'disabled'}>Email</button><button data-act="sent">${sent?'Undo sent':'Mark as sent'}</button></div>${p.err?'':`<div class="ph">Phone: ${esc(p.show)}</div>`}
+  ${issues(c).length?`<div class="warnline">Check: ${esc(issues(c).join('; '))} — fix it in Needs attention.</div>`:''}${p.note?`<div class="warnline">${esc(p.note)}</div>`:''}</article>`}).join('')}</div>`;
+ for(const {c} of up){const im=el.querySelector(`img[data-img="${CSS.escape(c.id)}"]`);card(c,540).then(r=>{if(im)im.src=r.url})}
+}
+function nextOne(){const l=C.filter(c=>c.bday).map(c=>({c,n:next(c.bday)})).sort((a,b)=>a.n.days-b.n.days)[0];return l?`${l.c.name} on ${l.n.d} ${MON[l.n.m-1]}`:'not known yet'}
+function renderAll(){const el=$('#t-all');if(!C.length){el.innerHTML=emptyBox();return}
+ const q=search.toLowerCase();const rows=C.filter(c=>!q||[c.name,c.company,c.am,c.email,c.phone].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.bday?next(a.bday).days:999)-(b.bday?next(b.bday).days:999));
+ el.innerHTML=`<div class="tools"><input id="q" type="search" placeholder="Search name, company, account manager" value="${esc(search)}" aria-label="Search"><button data-act="add">Add customer</button><button data-act="export">Copy list as CSV</button><button data-act="clear">Remove all</button></div>
+ <table class="stack"><thead><tr><th>Name</th><th>Company</th><th>Birthday</th><th>Phone</th><th>Email</th><th>Account manager</th><th></th></tr></thead><tbody>${rows.map(c=>{const is=issues(c);return `<tr data-id="${esc(c.id)}"><td><b>${esc(c.name)||'<i>no name</i>'}</b>${is.map(i=>`<span class="flag">${esc(i)}</span>`).join('')}</td><td>${esc(c.company)}</td><td>${c.bday?esc(fmt(c.bday))+` <span class="meta">(in ${next(c.bday).days}d)</span>`:'<span class="flag">'+esc(c.bdayRaw||'missing')+'</span>'}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${esc(c.am)}</td><td><button class="ib" data-act="editc">Edit</button> <button class="ib" data-act="del">Delete</button></td></tr>`}).join('')}</tbody></table>`;
+ const q2=$('#q');q2.oninput=()=>{search=q2.value;const pos=q2.selectionStart;renderAll();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}}
+function renderFix(bad){const el=$('#t-fix');
+ el.innerHTML=bad.length?`<p>These customers can't be reminded or contacted safely until you fix them. Nothing has been guessed.</p><table class="stack"><thead><tr><th>Customer</th><th>Problem</th><th>What we have</th><th></th></tr></thead><tbody>${bad.map(c=>`<tr data-id="${esc(c.id)}"><td><b>${esc(c.name)||'(no name)'}</b><br><span class="meta">${esc(c.company)}</span></td><td>${issues(c).map(i=>`<span class="flag">${esc(i)}</span>`).join('')}</td><td class="meta">Birthday: ${esc(c.bday?fmt(c.bday):c.bdayRaw||'—')}<br>Phone: ${esc(c.phone||'—')}<br>Email: ${esc(c.email||'—')}</td><td><button class="ib pri" data-act="editc">Fix</button> <button class="ib" data-act="del">Delete</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><h2>All clear</h2><p>Every customer has a valid birthday and a way to reach them.</p></div>'}
+function renderSet(){$('#t-set').innerHTML=`<div class="form">
+ <label>Sign messages and cards as<input id="sSender" value="${esc(S.sender)}" placeholder="Your company name, e.g. Lumina Sdn Bhd"><small>The account manager's name is added above this when the list has one.</small></label>
+ <label>Show birthdays coming up within<select id="sWin">${[7,10,14,30].map(n=>`<option value="${n}" ${S.window==n?'selected':''}>${n} days${n===10?' (a week + 3 days’ notice)':''}</option>`).join('')}</select></label>
+ <label>Highlight as “send now” when the birthday is within<select id="sAl">${[1,2,3,5,7].map(n=>`<option value="${n}" ${S.alert==n?'selected':''}>${n} day${n>1?'s':''}</option>`).join('')}</select></label>
+ <label>Logo on the card (PNG or JPG)<input type="file" id="sLogo" accept="image/png,image/jpeg"><small>${S.logo?'A logo is set. ':''}It appears in the bottom strip of every card.</small></label>
+ ${window.claude?'':`<label>OpenAI API key for PDF and photo import <small>(optional — only used when the app is opened outside Claude)</small><input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="${OA.key?'A key is saved on this device — type a new one to replace it':'Paste your key here'}"><small>Saved only in this browser on this device — never in the file or your Claude account, so sharing the file doesn't share the key. When you import a PDF or photo, its contents (customer names, birthdays, phone numbers, emails) are sent to OpenAI to read, and your OpenAI account is charged.</small></label>
+ <label>OpenAI model<input id="sModel" value="${esc(OA.model)}" spellcheck="false"><small>Must be a model that can read images. Default: ${OA_DEFAULT_MODEL}.</small></label>`}
+ <div class="row">${S.logo?'<button data-act="nologo">Remove logo</button>':''}${OA.key?'<button data-act="nokey">Remove OpenAI key</button>':''}<button class="pri" data-act="saveset">Save settings</button></div>
+ ${window.claude?'':`<p class="meta"><b>Install on your phone or PC:</b> ${isInstalled()?'this app is installed on this device.':'Android / Chrome / Edge — tap “Install app” at the top, or the browser menu → Install app / Add to Home screen. iPhone / iPad — open in Safari, tap Share → Add to Home Screen.'}</p>`}
+ <p class="meta">Your list is ${mode==='db'?'saved privately to your Claude account — only you can see it':window.claude?'saved in this browser only':'saved on this device only — each phone or PC keeps its own list. Back it up now and then with “Copy list as CSV” under All customers'}. Nothing is ever sent for you: WhatsApp and email open with the message filled in, and you press Send.</p></div>`}
+
+/* ---------- dialogs ---------- */
+const dlg=$('#dlg');
+function open(html){$('#dlgIn').innerHTML=html;if(!dlg.open)dlg.showModal()}
+function ask(title,body,okLabel,danger){return new Promise(res=>{open(`<h2>${esc(title)}</h2><p>${body}</p><div class="foot"><button data-a="no">Cancel</button><button class="pri" data-a="yes">${esc(okLabel)}</button></div>`);$('#dlgIn').onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(a){dlg.close();$('#dlgIn').onclick=null;res(a==='yes')}}})}
+dlg.addEventListener('cancel',()=>{$('#dlgIn').onclick=null});
+
+function editForm(c,isNew){open(`<h2>${isNew?'Add customer':'Edit customer'}</h2><form class="form" id="ef">
+ <label>Full name<input name="name" value="${esc(c.name)}" required></label>
+ <label>Name to use in the wish <small>(optional, e.g. “Mr Tan” or “Aisyah”)</small><input name="preferred" value="${esc(c.preferred)}"></label>
+ <label>Company<input name="company" value="${esc(c.company)}"></label>
+ <label>Birthday <small>day and month; year optional</small><div class="row"><select name="d" aria-label="Day"><option value="">Day</option>${Array.from({length:31},(_,i)=>`<option ${c.bday?.d===i+1?'selected':''}>${i+1}</option>`).join('')}</select><select name="m" aria-label="Month"><option value="">Month</option>${MONF.map((m,i)=>`<option value="${i+1}" ${c.bday?.m===i+1?'selected':''}>${m[0].toUpperCase()+m.slice(1)}</option>`).join('')}</select><input name="y" inputmode="numeric" placeholder="Year" value="${esc(c.bday?.y||'')}" style="width:110px;flex:0 0 auto"></div>${c.bdayRaw&&!c.bday?`<small>The file said: “${esc(c.bdayRaw)}”</small>`:''}</label>
+ <label>Phone (WhatsApp)<input name="phone" type="tel" value="${esc(c.phone)}" placeholder="012-345 6789"></label>
+ <label>Email<input name="email" type="email" value="${esc(c.email)}"></label>
+ <label>Account manager<input name="am" value="${esc(c.am)}"></label>
+ <p class="warnline" id="ferr"></p>
+ <div class="foot"><button type="button" data-a="x">Cancel</button><button class="pri">Save</button></div></form>`);
+ $('#ef').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const d=+f.get('d'),m=+f.get('m'),y=f.get('y')?+f.get('y'):null;let b=null;
+  if(d||m){b={d,m,y};if(!valid(b)){$('#ferr').textContent='That birthday is not a real date.';return}}
+  Object.assign(c,{name:f.get('name').trim(),preferred:f.get('preferred').trim(),company:f.get('company').trim(),bday:b,bdayErr:b?'':'Birthday missing',bdayRaw:b?'':c.bdayRaw,phone:f.get('phone').trim(),email:f.get('email').trim(),am:f.get('am').trim()});
+  if(isNew)C.push(c);markDups(C);Object.keys(drafts).forEach(k=>k.startsWith(c.id)&&delete drafts[k]);
+  try{await saveOne(c);dlg.close();toast('Saved');render()}catch(err){$('#ferr').textContent=dbErr(err)}};
+ $('#dlgIn').querySelector('[data-a=x]').onclick=()=>dlg.close()}
+const dbErr=e=>e?.code==='quota_exceeded'?'Storage is full — remove some customers first.':'Could not save just now. Please try again.';
+
+/* ---------- import ---------- */
+const FIELDS=[['name','Full name',/^(customer|client)?\s*(full\s*)?name|^nama|^customer$|^client$|contact\s*name/i],['preferred','Name to use',/prefer|nick|panggil|salutation|call/i],['company','Company',/company|syarikat|organi[sz]ation|firm|employer|account\s*name/i],['bday','Birthday',/birth|dob|b'?day|lahir|hari\s*jadi/i],['phone','Phone',/phone|mobile|tel|whats|hp|handphone|contact\s*no/i],['email','Email',/e-?mail|emel/i],['am','Account manager',/account\s*manager|acc.*mgr|\bam\b|owner|\bpic\b|manager|handled/i]];
+function guessMap(head){const map={};const used=new Set();for(const [k,,re] of FIELDS){const i=head.findIndex((h,j)=>!used.has(j)&&re.test(String(h).trim()));if(i>=0){map[k]=i;used.add(i)}}return map}
+async function readFile(f){const n=f.name.toLowerCase();
+ if(/\.(xlsx|xls|csv)$/.test(n)){await load('xlsx');const buf=await f.arrayBuffer();const csv=n.endsWith('.csv');const wb=csv?XLSX.read(new TextDecoder().decode(buf),{type:'string',raw:true}):XLSX.read(buf,{cellNF:true});
+  const ws=wb.Sheets[wb.SheetNames[0]];const ref=ws['!ref'];if(!ref)return [];const R=XLSX.utils.decode_range(ref);const rows=[];
+  for(let r=R.s.r;r<=R.e.r;r++){const row=[];for(let c=R.s.c;c<=R.e.c;c++){const cell=ws[XLSX.utils.encode_cell({r,c})];if(!cell){row.push('');continue}
+   if(cell.t==='n'&&cell.z&&XLSX.SSF.is_date(cell.z)){const p=XLSX.SSF.parse_date_code(cell.v);row.push({__date:{y:p.y,m:p.m,d:p.d},toString(){return `${p.d}/${p.m}/${p.y}`}})}
+   else if(cell.t==='n')row.push(String(cell.v));else row.push(cell.w??String(cell.v??''))}rows.push(row)}
+  const hi=rows.findIndex(r=>r.filter(x=>String(x).trim()).length>=2);return rows.slice(Math.max(hi,0)).filter(r=>r.some(x=>String(x).trim()))}
+ if(window.claude&&!sample)throw new Error('Reading PDFs and photos isn\'t available in this view. Save the list as Excel or CSV, or send the file to Claude in chat.');
+ const useOA=!sample&&!!OA.key;
+ if(!sample&&!OA.key)throw new Error('Reading PDFs and photos needs the app opened inside Claude, or an OpenAI API key in Settings. You can also save the list as Excel or CSV.');
+ if(useOA&&!await ask('Send this file to OpenAI?',`To read <b>${esc(f.name)}</b>, its contents (customer names, birthdays, phone numbers, emails) will be sent to OpenAI using your API key. Your OpenAI account is charged for this.`,'Send to OpenAI'))throw new Error('Import cancelled — nothing was sent.');
+ let text='',images=[];
+ if(n.endsWith('.pdf')){await load('pdfw');await load('pdf');const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+  for(let p=1;p<=Math.min(doc.numPages,30);p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();let line='',lastY=null;for(const it of tc.items){if(lastY!==null&&Math.abs(it.transform[5]-lastY)>2){text+=line.trim()+'\n';line=''}line+=it.str+' ';lastY=it.transform[5]}text+=line.trim()+'\n'}
+  if(text.replace(/\s/g,'').length<40){for(let p=1;p<=Math.min(doc.numPages,5);p++){const pg=await doc.getPage(p);const vp=pg.getViewport({scale:2});const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;images.push(await new Promise(r=>cv.toBlob(r,'image/png')))}text=''}}
+ else images=[f];
+ if(images.length&&!useOA){const lim=await sample.limits().catch(()=>null);if(!lim?.images)throw new Error('This view can\'t read images. Please send the image to Claude in chat, or use Excel/CSV.')}
+ const prompt=`You are reading a customer list for a birthday reminder app. Extract every customer row. Reply with only a JSON array of objects with exactly these string keys: "name","company","birthday","phone","email","account_manager". Copy each value EXACTLY as written (do not reformat dates, do not add country codes, do not fix spelling). Use "" when a value is missing or unreadable — never guess or invent. Skip header rows and totals.\n`+(text?`\nThe list text (extracted from a PDF):\n"""\n${text.slice(0,120000)}\n"""`:'\nThe list is in the attached image(s).');
+ note(`Reading your file with ${useOA?'OpenAI':'Claude'}… this can take up to a minute.`);
+ const arr=useOA?await oaJson(prompt,images):await sample.json(prompt,images.length?{images}:{});note('');
+ if(!Array.isArray(arr))throw new Error('Could not find a table of customers in that file.');
+ return [['name','company','birthday','phone','email','account_manager'],...arr.map(o=>[o.name,o.company,o.birthday,o.phone,o.email,o.account_manager].map(v=>String(v??'')))]}
+
+/* OpenAI fallback reader (Chat Completions, JSON mode). The key goes only in the Authorization header. */
+async function imgData(blob){const bm=await createImageBitmap(blob);const k=Math.min(1,2000/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.9)}
+async function oaJson(prompt,images){
+ const parts=[{type:'text',text:prompt+'\n\nReturn the array inside a JSON object like {"customers":[...]}.'}];
+ for(const b of images)parts.push({type:'image_url',image_url:{url:await imgData(b),detail:'high'}});
+ let r;try{r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+OA.key},body:JSON.stringify({model:OA.model,response_format:{type:'json_object'},messages:[{role:'user',content:parts}]})})}
+ catch{throw new Error('Could not reach OpenAI. Check your internet connection and try again.')}
+ if(!r.ok){const j=await r.json().catch(()=>null);const m=String(j?.error?.message||'');
+  throw new Error(r.status===401?'OpenAI rejected the API key — check or replace it in Settings.':r.status===429?'OpenAI says the usage limit or credit is used up — try later or check your OpenAI billing.':(r.status===404||(r.status===400&&/model/i.test(m)))?`OpenAI doesn't accept the model "${OA.model}" — change it in Settings.`:'OpenAI could not read the file. Try a clearer photo, or use Excel/CSV.')}
+ const j=await r.json();let o;try{o=JSON.parse(j.choices?.[0]?.message?.content||'')}catch{throw new Error('OpenAI did not return a readable customer table.')}
+ return Array.isArray(o)?o:Array.isArray(o?.customers)?o.customers:(Object.values(o||{}).find(Array.isArray)||null)}
+
+let IMP=null;
+async function startImport(f){
+ try{note('Reading '+f.name+'…');const rows=await readFile(f);note('');if(rows.length<2){toast('No customer rows found in that file.');return}
+  IMP={file:f.name,head:rows[0].map(String),rows:rows.slice(1),map:guessMap(rows[0].map(String)),order:null,replace:C.length?null:'replace'};review()}
+ catch(e){note('');const code=e?.code;toast(code==='not_granted'?'You chose not to let the app read files with Claude.':code==='rate_limited'?'Claude is busy — try again in a minute.':e.message||'Could not read that file.')}
+}
+function buildRows(){const m=IMP.map;const get=(r,k)=>m[k]!=null?r[m[k]]:'';
+ const raw=IMP.rows.map(r=>({name:String(get(r,'name')||'').trim(),preferred:String(get(r,'preferred')||'').trim(),company:String(get(r,'company')||'').trim(),bv:get(r,'bday'),phone:String(get(r,'phone')||'').trim(),email:String(get(r,'email')||'').trim(),am:String(get(r,'am')||'').trim()})).filter(r=>r.name||r.company||r.phone||r.email||String(r.bv).trim());
+ let dmy=0,mdy=0;const P=raw.map(r=>{const p=parseB(r.bv);if(p.order==='dmy')dmy++;if(p.order==='mdy')mdy++;return p});
+ const auto=dmy&&!mdy?'dmy':mdy&&!dmy?'mdy':null;const order=IMP.order||auto;const ambN=P.filter(p=>p.amb).length;
+ const out=raw.map((r,i)=>{const p=P[i];let bday=null,err='';
+  if(p.b){bday=p.b;if((p.order==='mdy'&&order==='dmy')||(p.order==='dmy'&&order==='mdy'))err='Date order differs from the rest of the file'}
+  else if(p.amb){if(order){const [a,b,y]=p.amb;bday=order==='dmy'?{d:a,m:b,y}:{d:b,m:a,y}}else err='Unclear date — could be two different days'}
+  else err=p.err;
+  if(err&&!p.amb)bday=err.startsWith('Date order')?null:bday;
+  return {id:newId(),name:r.name,preferred:r.preferred,company:r.company,bday:err?null:bday,bdayErr:err,bdayRaw:String(r.bv??'').trim(),phone:r.phone,email:r.email,am:r.am,sent:{}}});
+ return {out,ambN,auto,conflict:dmy&&mdy}}
+function review(){const {out,ambN,auto,conflict}=buildRows();markDups(out);const okN=out.filter(c=>!issues(c).length).length;
+ const needOrder=ambN&&!auto&&!IMP.order&&!conflict;const missing=['name','bday'].filter(k=>IMP.map[k]==null);
+ open(`<h2>Check before saving</h2><p class="meta">${esc(IMP.file)} · ${out.length} rows found · <span class="st-ok">${okN} ready</span> · <span class="st-bad">${out.length-okN} need attention</span></p>
+ ${C.length?`<div class="choice" id="modeQ"><b>You already have ${C.length} customers.</b><label><input type="radio" name="mode" value="add" ${IMP.replace==='add'?'checked':''}> Add these to my list</label><label><input type="radio" name="mode" value="replace" ${IMP.replace==='replace'?'checked':''}> Replace my whole list with this file</label></div>`:''}
+ <details id="colQ" ${missing.length?'open':''}><summary>Columns (${missing.length?'please match the missing ones':'matched automatically'})</summary><div class="form" style="margin-top:8px">${FIELDS.map(([k,l])=>`<label>${l}<select data-map="${k}"><option value="">— not in file —</option>${IMP.head.map((h,i)=>`<option value="${i}" ${IMP.map[k]===i?'selected':''}>${esc(h||'Column '+(i+1))}</option>`).join('')}</select></label>`).join('')}</div></details>
+ ${needOrder?`<div class="choice" id="ordQ"><b>${ambN} birthday${ambN>1?'s are':' is'} written like 03/04 and could mean two different dates. How does this file write dates?</b><label><input type="radio" name="ord" value="dmy"> Day first — 03/04 means 3 April (usual in Malaysia)</label><label><input type="radio" name="ord" value="mdy"> Month first — 03/04 means March 4</label></div>`:''}
+ ${conflict?'<p class="warnline">This file mixes day-first and month-first dates. Rows that could go either way are put in “Needs attention” instead of guessed.</p>':''}
+ <div class="scroll"><table class="stack"><thead><tr><th>Status</th><th>Name</th><th>Company</th><th>Birthday</th><th>Phone</th><th>Email</th><th>AM</th></tr></thead><tbody>${out.slice(0,300).map(c=>{const is=issues(c);return `<tr><td>${is.length?`<span class="st-bad">${is.map(esc).join('<br>')}</span>`:'<span class="st-ok">Ready</span>'}</td><td>${esc(c.name)}</td><td>${esc(c.company)}</td><td>${c.bday?esc(fmt(c.bday)):esc(c.bdayRaw)}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${esc(c.am)}</td></tr>`}).join('')}</tbody></table></div>
+ <p class="meta">Rows that need attention are still saved, so you can fix them later — they just won't get reminders until fixed.</p>
+ <p class="warnline" id="blk" style="font-weight:600;margin:0"></p><div class="foot"><button data-a="x">Cancel</button><button class="pri" data-a="save">Save ${out.length} customers</button></div>`);
+ const block=missing.length?['colQ','Match the “Full name” and “Birthday” columns first (under Columns, at the top).']:needOrder?['ordQ','Answer the date question at the top first: day first or month first?']:(C.length&&!IMP.replace)?['modeQ','First choose at the top: “Add these to my list” or “Replace my whole list”.']:null;
+ const box=$('#dlgIn');
+ box.querySelectorAll('[data-map]').forEach(s=>s.onchange=()=>{const v=s.value;IMP.map[s.dataset.map]=v===''?null:+v;review()});
+ box.querySelectorAll('[name=ord]').forEach(r=>r.onchange=()=>{IMP.order=r.value;review()});
+ box.querySelectorAll('[name=mode]').forEach(r=>r.onchange=()=>{IMP.replace=r.value;review()});
+ box.querySelector('[data-a=x]').onclick=()=>{dlg.close();IMP=null};
+ box.querySelector('[data-a=save]').onclick=async()=>{if(block){$('#blk').textContent=block[1];const q=document.getElementById(block[0]);q.scrollIntoView({behavior:'smooth',block:'center'});q.style.outline='3px solid var(--coral)';return}
+  if(IMP.replace==='replace'&&C.length){const ok=await ask('Replace your whole list?',`This deletes your ${C.length} current customers (and their “sent” marks) and saves the ${out.length} from ${esc(IMP.file)} instead.`,'Yes, replace');if(!ok){review();return}}
+  open('<h2>Saving…</h2><p id="prog">Starting</p>');
+  try{if(IMP.replace==='replace'){const old=C;C=[];if(mode==='db')for(let i=0;i<old.length;i+=10)await Promise.all(old.slice(i,i+10).map(c=>custCol().doc(c.id).delete()))}
+   C=C.concat(out);markDups(C);await saveMany(out);dlg.close();IMP=null;tab='week';toast(`Saved ${out.length} customers`);render()}
+  catch(e){open(`<h2>Not everything was saved</h2><p>${esc(dbErr(e))}</p><div class="foot"><button data-a="x">Close</button></div>`);$('#dlgIn').querySelector('[data-a=x]').onclick=()=>{dlg.close();render()}}};
+}
+
+/* ---------- PDF ---------- */
+const pdfSafe=s=>String(s||'').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/ {2,}/g,' ').trim();
+async function makePdf(){const up=upcoming();if(!up.length){toast(`No birthdays in the next ${S.window} days to put in a PDF.`);return null}
+ await load('jspdf');const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});const W=210,M=14;const t=now();const end=new Date(t.y,t.m-1,t.d+S.window-1);
+ const plum=[59,20,80],coral=[255,93,115],ink=[42,20,51],mute=[109,90,115];
+ doc.setFillColor(...plum);doc.rect(0,0,W,42,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(22);doc.text('Customer Birthday Reminder',M,18);
+ doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(`Birthdays from ${t.d} ${MON[t.m-1]} to ${end.getDate()} ${MON[end.getMonth()]} ${end.getFullYear()}  ·  ${up.length} customer${up.length>1?'s':''}  ·  prepared ${t.d} ${MON[t.m-1]} ${t.y}`,M,28);
+ doc.text(`Red rows: send the wish now (birthday within ${S.alert} days).  Messages in English, Malay and Chinese are ready to copy into WhatsApp, SMS or email.`,M,35);
+ let y=52;doc.setTextColor(...mute);doc.setFontSize(9);doc.setFont('helvetica','bold');const cols=[[M,'Date'],[M+22,'When'],[M+44,'Customer'],[M+94,'Company'],[M+138,'Account manager']];cols.forEach(([x,h])=>doc.text(h,x,y));y+=2;doc.setDrawColor(220,210,220);doc.line(M,y,W-M,y);y+=5;
+ doc.setFont('helvetica','normal');doc.setFontSize(10);
+ for(const {c,n} of up){const hot=n.days<=S.alert&&!c.sent?.[n.y];if(hot){doc.setFillColor(255,232,236);doc.rect(M-2,y-4.2,W-2*M+4,6.2,'F')}doc.setTextColor(...(hot?coral:ink));
+  doc.text(`${DAY[n.dow]} ${n.d} ${MON[n.m-1]}`,cols[0][0],y);doc.text(c.sent?.[n.y]?'Sent':n.days===0?'Today':`${n.days} day${n.days>1?'s':''}`,cols[1][0],y);doc.setTextColor(...ink);
+  doc.text(doc.splitTextToSize(pdfSafe(c.name),48)[0],cols[2][0],y);doc.text(doc.splitTextToSize(pdfSafe(c.company),42)[0]||'-',cols[3][0],y);doc.text(doc.splitTextToSize(pdfSafe(c.am),44)[0]||'-',cols[4][0],y);y+=7;if(y>280){doc.addPage();y=20}}
+ const bad=C.filter(c=>issues(c).length);if(bad.length){y+=4;doc.setTextColor(...coral);doc.setFont('helvetica','bold');doc.text(`${bad.length} customer${bad.length>1?'s':''} could not be checked (missing or unclear data) - see the last page.`,M,y);doc.setFont('helvetica','normal')}
+ let cur=999;const CW=(W-2*M-12)/3,LH=4.0;
+ const zhImg=txt=>{const k=12,fs=9.5*0.3528*k,lh=fs*1.45,cw=CW*k;const cv=document.createElement('canvas');const g=cv.getContext('2d');const F=`${fs}px "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif`;g.font=F;
+  const lines=[];for(const para of txt.split('\n')){if(!para){lines.push('');continue}let l='';for(const ch of para){if(g.measureText(l+ch).width>cw&&l){lines.push(l);l=ch}else l+=ch}lines.push(l)}
+  cv.width=Math.ceil(cw);cv.height=Math.ceil(lines.length*lh+fs*.4);g.font=F;g.fillStyle='#2a1433';g.textBaseline='top';lines.forEach((l,i)=>g.fillText(l,0,i*lh));return {url:cv.toDataURL('image/png'),h:cv.height/k}};
+ for(let i=0;i<up.length;i++){const {c,n}=up[i];doc.setFont('helvetica','normal');doc.setFontSize(9.5);
+  const bodies={en:doc.splitTextToSize(pdfSafe(draft(c,'en')).replace(/\n{3,}/g,'\n\n'),CW),my:doc.splitTextToSize(pdfSafe(draft(c,'my')).replace(/\n{3,}/g,'\n\n'),CW)};
+  const zh=zhImg(draft(c,'zh').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,'').replace(/\n{3,}/g,'\n\n'));
+  const need=56+6+Math.max(bodies.en.length*LH,bodies.my.length*LH,zh.h);
+  if(cur+need>287){doc.addPage();cur=14}else{doc.setDrawColor(230,220,230);doc.line(M,cur-6,W-M,cur-6)}const top=cur;cur+=need+12;
+  const im=await card(c,720);doc.addImage(im.url,'PNG',M,top,50,50);
+  const x=M+56,w=W-M-x;doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(doc.splitTextToSize(pdfSafe(c.name),w)[0],x,top+6);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(...mute);const p=phone(c.phone);
+  const info=[c.company&&pdfSafe(c.company),`Birthday: ${DAY[n.dow]} ${n.d} ${MON[n.m-1]} ${n.y} (${n.days===0?'today':'in '+n.days+' day'+(n.days>1?'s':'')})${n.shift?' - born 29 Feb':''}`,`WhatsApp / SMS: ${p.err?'not available - '+p.err:p.show}`,`Email: ${emailOk(c.email)?c.email:'not available'}`,c.am&&`Account manager: ${pdfSafe(c.am)}`,c.sent?.[n.y]?`Wish marked as sent on ${c.sent[n.y]}`:(n.days<=S.alert?'SEND THE WISH NOW':'')].filter(Boolean);
+  info.forEach((l,j)=>{if(l==='SEND THE WISH NOW'){doc.setTextColor(...coral);doc.setFont('helvetica','bold')}doc.text(doc.splitTextToSize(l,w)[0],x,top+13+j*5.4);doc.setTextColor(...mute);doc.setFont('helvetica','normal')});
+  ['en','my','zh'].forEach((L,k)=>{const xx=M+k*(CW+6);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...coral);doc.text(({en:'ENGLISH',my:'BAHASA MELAYU',zh:'CHINESE'})[L],xx,top+57);doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(...ink);if(L==='zh')doc.addImage(zh.url,'PNG',xx,top+59.6,CW,zh.h);else doc.text(bodies[L],xx,top+62,{lineHeightFactor:1.2})})}
+ if(bad.length){doc.addPage();doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('Needs attention',M,20);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(...mute);doc.text('These customers are left out of reminders until fixed in the app. Nothing was guessed.',M,27);let yy=37;
+  for(const c of bad){doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.text(pdfSafe(c.name)||'(no name)',M,yy);doc.setFont('helvetica','normal');doc.setTextColor(...coral);doc.text(doc.splitTextToSize(issues(c).map(pdfSafe).join('; '),120),M+62,yy);yy+=7;if(yy>285){doc.addPage();yy=20}}}
+ return doc}
+async function downloadPdf(){try{const b=$('#bPdf');b.disabled=true;b.textContent='Preparing…';const doc=await makePdf();b.disabled=false;b.textContent='Download PDF';if(!doc)return;const t=now();
+  const name=`Birthday list ${t.y}-${String(t.m).padStart(2,'0')}-${String(t.d).padStart(2,'0')}.pdf`;
+  if(!dl){fileOut(doc.output('blob'),name);toast('PDF downloaded');return}
+  await dl.save({filename:name,data:doc.output('blob')});toast('PDF saved')}catch(e){$('#bPdf').disabled=false;$('#bPdf').textContent='Download PDF';if(e?.code!=='declined')toast(e?.code==='host_unavailable'?'This app can’t save files here — open it in a browser to download.':e.message||'Could not make the PDF.')}}
+window.__makePdf=makePdf;
+
+/* ---------- sample data (clearly labelled) ---------- */
+function sampleData(){const t=now();const at=k=>{const d=new Date(t.y,t.m-1,t.d+k);return {d:d.getDate(),m:d.getMonth()+1,y:null}};
+ const rows=[['Tan Wei Ming','Mr Tan','Lumina Logistics Sdn Bhd',{...at(0),y:1979},'012-345 6789','weiming.tan@lumina.example','Aisyah'],['Nurul Huda Ahmad','Puan Nurul','Seri Bayu Properties',{...at(2),y:1986},'+60 17-222 3344','nurul@seribayu.example','Aisyah'],['Rajesh Kumar','Rajesh','Kumar & Partners',{...at(3),y:1975},'019-888 1200','rajesh@kumarpartners.example','Daniel'],['Lim Mei Ling','','Orchid Tech Bhd',{...at(6)},'016-555 7788','','Daniel'],['Farid Ismail','Encik Farid','Tanjung Marine Services',{...at(9),y:1990},'','farid@tanjungmarine.example','Aisyah'],['Sarah Wong','Sarah','Peak Advisory',{...at(21),y:1992},'011-2345 6789','sarah@peak.example','Daniel']];
+ const cs=rows.map(([name,preferred,company,bday,ph,email,am])=>({id:newId(),name,preferred,company,bday,phone:ph,email,am,sent:{},isSample:true}));
+ cs.push({id:newId(),name:'Chong Kar Yan',preferred:'',company:'Harbour Foods',bday:null,bdayErr:'Unclear date — could be two different days',bdayRaw:'03/04/1988',phone:'12-345',email:'karyan@harbour',am:'Daniel',sent:{},isSample:true});
+ return cs}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act],[data-tab]');if(!b||b.closest('dialog')&&!b.dataset.act)return;
+ if(b.dataset.tab){tab=b.dataset.tab;render();return}
+ const act=b.dataset.act;const art=b.closest('[data-id]');const c=art&&C.find(x=>x.id===art.dataset.id);const L=c?lang[c.id]||'en':'en';
+ if(act==='import')$('#file').click();
+ if(act==='sample'){const s=sampleData();C=C.concat(s);markDups(C);await saveMany(s).catch(()=>{});toast('Sample customers added — delete them any time');render()}
+ if(act==='lang'){lang[c.id]=b.dataset.l;render()}
+ if(act==='reword'){c._v=((c._v??hash(c.id)%3)+1)%3;delete drafts[c.id+'|en'];delete drafts[c.id+'|my'];render();saveOne(c).catch(()=>{})}
+ if(act==='design'){c._t=((c._t??hash(c.id))+1)%THEMES.length;render();saveOne(c).catch(()=>{})}
+ if(act==='copy'){try{await navigator.clipboard.writeText(draft(c,L));toast('Message copied — paste it into WhatsApp or email')}catch{art.querySelector('textarea').select();toast('Press and hold to copy the selected text')}}
+ if(act==='copyimg'){try{const r=await card(c);await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise(ok=>r.cv.toBlob(ok,'image/png'))})]);toast('Image copied — paste it into WhatsApp or email')}catch{toast('Your browser blocked copying images — use Save image instead.')}}
+ if(act==='saveimg'){try{const r=await card(c);const blob=await new Promise(ok=>r.cv.toBlob(ok,'image/png'));const fn=`Birthday card ${(c.name||'customer').replace(/[^\p{L}\p{N} _.-]/gu,'')}.png`;if(dl)await dl.save({filename:fn,data:blob});else fileOut(blob,fn)}catch(er){if(er?.code!=='declined')toast('Could not save the image.')}}
+ if(act==='wa'){const p=phone(c.phone);const url=`https://wa.me/${p.wa}?text=${encodeURIComponent(draft(c,L))}`;
+  open(`<h2>Open WhatsApp for ${esc(c.name)}?</h2><p>WhatsApp opens a chat with <b>${esc(p.show)}</b> with the ${({en:'English',my:'Malay',zh:'Chinese'})[L]} message filled in. Nothing is sent until you press Send there. Attach the card image yourself (save or copy it first).</p>${p.note?`<p class="warnline">${esc(p.note)}</p>`:''}<div class="foot"><button data-a="x">Cancel</button><a class="btn wa" href="${esc(url)}" target="_blank" rel="noopener" data-a="go">Open WhatsApp</a></div>`);
+  $('#dlgIn').querySelector('[data-a=x]').onclick=()=>dlg.close();$('#dlgIn').querySelector('[data-a=go]').addEventListener('click',()=>setTimeout(()=>dlg.close(),300))}
+ if(act==='sms'){const p=phone(c.phone);const body=smsText(draft(c,L));const parts=smsParts(body);const ios=/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document;
+  const url=`sms:+${p.wa}${ios?'&':'?'}body=${encodeURIComponent(body)}`;
+  open(`<h2>Send an SMS to ${esc(c.name)}?</h2><p>Your phone's Messages app opens to <b>${esc(p.show)}</b> with the ${({en:'English',my:'Malay',zh:'Chinese'})[L]} message filled in. Nothing is sent until you press Send there.</p>
+  <p class="meta">This message is about <b>${parts} SMS${parts>1?' parts':''}</b>${L==='zh'?' (Chinese text uses more SMS parts)':''}. Emoji are removed for SMS. SMS can't carry the card image, so send it by email or WhatsApp if you want the picture too.</p>
+  <p class="meta">If nothing opens (for example on a computer), copy the number and message and send them from your phone.</p>
+  <div class="foot"><button data-a="x">Cancel</button><button data-a="cn">Copy number</button><button data-a="cm">Copy message</button><a class="btn sms" href="${esc(url)}" target="_blank" rel="noopener" data-a="go">Open Messages</a></div>`);
+  const box=$('#dlgIn');box.querySelector('[data-a=x]').onclick=()=>dlg.close();box.querySelector('[data-a=go]').addEventListener('click',()=>setTimeout(()=>dlg.close(),300));
+  box.querySelector('[data-a=cn]').onclick=async()=>{try{await navigator.clipboard.writeText(p.show);toast('Number copied')}catch{toast(p.show)}};
+  box.querySelector('[data-a=cm]').onclick=async()=>{try{await navigator.clipboard.writeText(body);toast('Message copied')}catch{toast('Copy was blocked by the browser')}}}
+ if(act==='mail'){const url=`mailto:${encodeURIComponent(c.email.trim())}?subject=${encodeURIComponent(subj(c,L))}&body=${encodeURIComponent(draft(c,L))}`;
+  open(`<h2>Email ${esc(c.name)}?</h2><p>Your email app opens with the subject and message filled in, addressed to <b>${esc(c.email)}</b>. You press Send. If nothing opens, copy the address and message instead.</p><div class="foot"><button data-a="x">Cancel</button><button data-a="ce">Copy address</button><a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener" data-a="go">Open email</a></div>`);
+  const box=$('#dlgIn');box.querySelector('[data-a=x]').onclick=()=>dlg.close();box.querySelector('[data-a=ce]').onclick=async()=>{try{await navigator.clipboard.writeText(c.email.trim());toast('Address copied')}catch{toast(c.email)}}}
+ if(act==='sent'){const n=next(c.bday);c.sent={...(c.sent||{})};if(c.sent[n.y])delete c.sent[n.y];else{const t=now();c.sent[n.y]=`${t.d} ${MON[t.m-1]} ${t.y}`}try{await saveOne(c);render()}catch(er){toast(dbErr(er))}}
+ if(act==='editc')editForm(c,false);
+ if(act==='add')editForm({id:newId(),name:'',preferred:'',company:'',bday:null,phone:'',email:'',am:'',sent:{}},true);
+ if(act==='del'){if(await ask('Delete this customer?',`${esc(c.name||'This customer')} will be removed from your list. This can't be undone.`,'Delete')){C=C.filter(x=>x!==c);markDups(C);try{await delOne(c);toast('Deleted')}catch(er){toast(dbErr(er))}render()}}
+ if(act==='clear'){if(await ask('Remove all customers?',`All ${C.length} customers will be deleted from the app. Your original file is not touched.`,'Remove all')){const old=C;C=[];try{if(mode==='db')for(let i=0;i<old.length;i+=10)await Promise.all(old.slice(i,i+10).map(x=>custCol().doc(x.id).delete()));else lsSet('cbr.customers',[]);toast('List cleared')}catch(er){toast(dbErr(er))}render()}}
+ if(act==='export'){const h='Name,Preferred name,Company,Birthday,Phone,Email,Account manager';const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;const t=[h,...C.map(c=>[c.name,c.preferred,c.company,c.bday?fmt(c.bday):c.bdayRaw,c.phone,c.email,c.am].map(q).join(','))].join('\n');try{await navigator.clipboard.writeText(t);toast('List copied — paste into Excel')}catch{toast('Copy was blocked by the browser')}}
+ if(act==='saveset'){if($('#sKey')){const kv=$('#sKey').value.trim();if(kv){OA.key=kv;lsSet('cbr.oa.key',kv)}OA.model=$('#sModel').value.trim()||OA_DEFAULT_MODEL;lsSet('cbr.oa.model',OA.model)}
+  const old=S.sender;S.sender=$('#sSender').value.trim();S.window=+$('#sWin').value;S.alert=+$('#sAl').value;
+  /* keep the user's edited wishes; only update the signature line when the sender name changed */
+  let check=0;if(S.sender!==old)for(const k of Object.keys(drafts)){const v=drafts[k];if(old&&S.sender&&v.trimEnd().endsWith(old))drafts[k]=v.slice(0,v.lastIndexOf(old))+S.sender;else check++}
+  try{await saveSettings();toast(check?`Settings saved — ${check} edited message${check>1?'s':''} kept as you wrote ${check>1?'them':'it'}; check the signature.`:'Settings saved')}catch(er){toast(dbErr(er))}render()}
+ if(act==='nokey'){OA.key='';try{localStorage.removeItem('cbr.oa.key')}catch{}toast('OpenAI key removed from this device');render()}
+ if(act==='nologo'){S.logo='';logoImg=null;await saveSettings().catch(()=>{});render()}
+});
+document.addEventListener('input',e=>{if(e.target.dataset.act==='edit'){const art=e.target.closest('[data-id]');const id=art.dataset.id;drafts[id+'|'+(lang[id]||'en')]=e.target.value}});
+document.addEventListener('change',async e=>{if(e.target.id==='sLogo'){const f=e.target.files[0];if(!f)return;const img=new Image();img.src=URL.createObjectURL(f);await img.decode();const cv=document.createElement('canvas');const h=Math.min(160,img.height);cv.height=h;cv.width=Math.round(img.width*h/img.height);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);S.logo=cv.toDataURL('image/png');logoImg=new Image();logoImg.src=S.logo;await logoImg.decode();await saveSettings().catch(()=>{});toast('Logo added to cards');render()}});
+$('#bImport').onclick=()=>$('#file').click();
+$('#bPdf').onclick=downloadPdf;
+$('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)startImport(f)};
+document.addEventListener('dragover',e=>{e.preventDefault()});
+document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)startImport(f)});
+boot();
+}
+</script>
+</body>
+</html>
