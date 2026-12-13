@@ -140,6 +140,10 @@ let OA={key:'',model:OA_DEFAULT_MODEL};
 let C=[];           // customers
 let mode='none',db=null,uid=null,dl=null,sample=null;
 let tab='week',search='',drafts={};
+/* direct links: #settings opens the Settings tab, #all / #attention the other tabs */
+const HASH_TAB={'#settings':'set','#all':'all','#attention':'fix','#upcoming':'week'};
+if(!window.claude&&HASH_TAB[location.hash])tab=HASH_TAB[location.hash];
+window.addEventListener('hashchange',()=>{if(HASH_TAB[location.hash]){tab=HASH_TAB[location.hash];render()}});
 const fileOut=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
 const toast=t=>{const e=$('#toast');e.textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>e.textContent='',3200)};
 const note=t=>$('#note').textContent=t;
